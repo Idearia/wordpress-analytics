@@ -128,16 +128,28 @@
       if ( 'json' == $extension ) {
         $GLOBALS['wpan_menu_structure'] = json_decode( $settings_file_content, true );
       }
-      /* If config file is YAML load the external Yaml library and use it to parse
-      the config file */
+      /* If config file is YAML (legacy format), parse it with the plugin's own
+      minimal reader; if the file cannot be read that way, use the bundled JSON
+      config file instead */
       else if ( 'yaml' == $extension || 'yml' == $extension ) {
-        wpan_load_yaml_library();
-        if ( defined( "WPAN_YAML_LOADED" ) ) {
-          $GLOBALS['wpan_menu_structure'] = Symfony\Component\Yaml\Yaml::parse( $settings_file_content );
+        require_once WPAN_PLUGIN_DIR . 'settings/settings_yaml.php';
+        try {
+          $GLOBALS['wpan_menu_structure'] = wpan_parse_settings_yaml( $settings_file_content );
+          if ( ! isset( $GLOBALS['wpan_menu_structure']['menus'] ) || ! is_array( $GLOBALS['wpan_menu_structure']['menus'] ) ) {
+            throw new Exception( 'no menus found' );
+          }
+          /* A legacy file describes the Universal Analytics settings: bring it up
+          to date with the fields needed by Google Analytics 4 */
+          $GLOBALS['wpan_menu_structure'] = wpan_upgrade_legacy_menu_structure(
+            $GLOBALS['wpan_menu_structure'],
+            json_decode( file_get_contents( WPAN_DEFAULT_CONFIG_FILE ), true )
+          );
         }
-        else {
-          wpan_debug_wp( "Yaml library not loaded, cannot open config file " . $filepath );
-          return;
+        catch ( Exception $e ) {
+          wpan_debug_wp( "Cannot read config file $filepath (" . $e->getMessage() . '), using ' . WPAN_DEFAULT_CONFIG_FILE . ' instead' );
+          /* Remember what happened, to warn the administrators (see wpan_config_fallback_notice) */
+          $GLOBALS['wpan_config_fallback'] = [ 'file' => $filepath, 'error' => $e->getMessage() ];
+          $GLOBALS['wpan_menu_structure'] = json_decode( file_get_contents( WPAN_DEFAULT_CONFIG_FILE ), true );
         }
       }
       /* If config file is not recognized... */
@@ -191,6 +203,96 @@
 
     }
     
+  }
+
+
+  /**
+   * Bring a settings structure written for Universal Analytics (a legacy
+   * settings.yaml left on the website) up to date with Google Analytics 4.
+   *
+   * The fields that only made sense for Universal Analytics are removed, together
+   * with the sections left empty, and the fields required by Google Analytics 4
+   * are copied from the bundled structure when missing. Anything else in the
+   * legacy structure is left as it is.
+   *
+   * @param array $structure Structure read from the legacy file.
+   * @param array $bundled   Structure of the bundled settings.json.
+   * @return array
+   */
+  function wpan_upgrade_legacy_menu_structure ( $structure, $bundled ) {
+
+    $obsolete_fields = [
+      'tracking_uid', 'create_tracker', 'tracker_name',
+      'enhanced_link_attribution', 'cross_domain_support', 'group_index_wordpress',
+      'group_index_woocommerce', 'group_index_blog',
+      'custom_dimension_scroll_tracking',
+    ];
+    $required_fields = [ 'measurement_id', 'api_secret', 'load_mode' ];
+
+    /* Look for the required fields in the bundled structure */
+    $missing_fields = [];
+    foreach ( $bundled['menus'] as $menu ) {
+      foreach ( $menu['sections'] as $section ) {
+        foreach ( $section['fields'] as $key => $field ) {
+          if ( in_array( $key, $required_fields, true ) )
+            $missing_fields[ $key ] = $field;
+        }
+      }
+    }
+
+    /* Remove the obsolete fields, and take note of the required ones already there */
+    $first_section = null;
+    foreach ( $structure['menus'] as $menu_id => $menu ) {
+      if ( ! isset( $menu['sections'] ) || ! is_array( $menu['sections'] ) )
+        continue;
+      foreach ( $menu['sections'] as $section_id => $section ) {
+        if ( ! isset( $section['fields'] ) || ! is_array( $section['fields'] ) )
+          continue;
+        foreach ( array_keys( $section['fields'] ) as $key ) {
+          if ( in_array( $key, $obsolete_fields, true ) )
+            unset( $structure['menus'][ $menu_id ]['sections'][ $section_id ]['fields'][ $key ] );
+          unset( $missing_fields[ $key ] );
+        }
+        if ( ! $structure['menus'][ $menu_id ]['sections'][ $section_id ]['fields'] )
+          unset( $structure['menus'][ $menu_id ]['sections'][ $section_id ] );
+        else if ( null === $first_section || 'general_settings' === $section_id )
+          $first_section = [ $menu_id, $section_id ];
+      }
+    }
+
+    /* Add the missing fields on top of the general settings (or, if the website
+    has no such section, on top of the first section) */
+    if ( $missing_fields && $first_section ) {
+      list( $menu_id, $section_id ) = $first_section;
+      $structure['menus'][ $menu_id ]['sections'][ $section_id ]['fields'] =
+        $missing_fields + $structure['menus'][ $menu_id ]['sections'][ $section_id ]['fields'];
+    }
+
+    return $structure;
+
+  }
+
+
+  /**
+   * Warn the administrators, on every admin page, that the website's settings.yaml
+   * could not be read and that the plugin's default settings structure is in use.
+   *
+   * Should be called as a callback for the admin_notices and network_admin_notices
+   * actions.
+   */
+  function wpan_config_fallback_notice () {
+
+    if ( empty( $GLOBALS['wpan_config_fallback'] ) || ! current_user_can( 'manage_options' ) )
+      return;
+
+    printf(
+      '<div class="notice notice-error"><p><strong>WordPress Analytics:</strong> the settings file <code>%s</code> could not be read (%s). '
+      . 'The plugin is using its default <code>settings.json</code> instead: any setting defined only in that file is being ignored. '
+      . 'Fix the file, or delete it to dismiss this notice.</p></div>',
+      esc_html( $GLOBALS['wpan_config_fallback']['file'] ),
+      esc_html( $GLOBALS['wpan_config_fallback']['error'] )
+    );
+
   }
 
 
@@ -375,7 +477,7 @@
     - name: id of the field
     - desc: long description of the option controlled by the field
     - value: value of the input field
-    - type: type of input field, ex. text, textarea, checkbox...
+    - type: type of input field, ex. text, number, select, checkbox, code...
     - attributes: HTML attributes for the input field; no need to escape them
     - section: the section array containing the field
     - option_vals: the current values of all fields, including those in other sections */
@@ -425,6 +527,7 @@
         'value'        => $displayed_values[ $field['id'] ],
         'type'         => $field['type'], 
         'attributes'   => $attributes,
+        'options'      => isset( $field['options'] ) ? $field['options'] : [],
         /* Section-level variable */ 
         'section'      => $section,
         /* Global-level variable */ 
@@ -608,117 +711,6 @@
   }
 
 
-  /**
-   * Display a menu page as a list of sections.
-   *
-   * Takes as only argument a $menu element of a $wpan_menu_structure.
-   */
-
-  function wpan_display_listed_menu_page( $menu='' ) {
-
-    /* Get the current active menu */
-    if ( '' == $menu ) {
-      global $wpan_current_menu;
-      $menu = $wpan_current_menu;
-    }
-
-    /* Each section shall have its own tab */
-    $sections = $menu['sections'];
-
-    /* Intercept the calls to add_settings_error() in wpan_sanitize_options(),
-    and complain if the options are wrong. Otherwise show a nice "Settings
-    saved" notice */
-    settings_errors ();
-
-    ?>
-
-    <div class="wrap">
-
-        <?php /* Show menu page title */ ?>
-        <h2 class='wpan_menu_title'> <?php echo $GLOBALS['title']; ?></h2>
-
-        <?php /* Show menu page description */ ?>
-        <?php if ( isset( $menu['desc'] ) ): ?>
-        <p class='wpan_menu_description'><?php   echo $menu['desc']; ?></p>
-        <?php endif; ?>
-
-      <form action="options.php" method="POST">
-
-        <?php
-
-          /* Prints out all the settings sections that belong to the active tab */
-          foreach ($sections as $section) {
-            if ( $section['visible'] ) {
-              settings_fields( $section['group'] );
-              do_settings_sections( $section['page'] );
-            }
-          }
-
-          submit_button();
-
-        ?>
-
-      </form>
-    </div>
-
-    <?php
-
-  }
-
-
-  // ==================================================================================
-  // =                               Section templates                                =
-  // ==================================================================================
-
-  /**
-   * Load the syntax highlighting library for the "Custom code" section.
-   **/
-
-  add_action( 'wpan_action_display_custom_code_section', 'wpan_load_syntax_highlighting', 10, 3 );
-
-  function wpan_load_syntax_highlighting ( $section, $menu, $args ) {
-
-    if ( ! defined( 'WPAN_SYNTAX_HIGHLIGHTING_LOADED' ) ) {
-
-      define( "WPAN_CODEMIRROR_DIR", WPAN_PLUGIN_DIR . 'vendor/codemirror/' );
-      define( "WPAN_CODEMIRROR_URL", WPAN_PLUGIN_URL . 'vendor/codemirror/' );
-
-      if ( ! file_exists( WPAN_CODEMIRROR_DIR ) ) {
-
-        wpan_debug( "Could not find syntax highlighting library; folder " . WPAN_CODEMIRROR_DIR . " could not be found." );
-
-        return false;
-      
-      }
-      
-      /* Load from the CodeMirror library all the scripts needed to
-      have PHP syntax highlighting */
-      ?>
-
-<link rel="stylesheet" href=<?php echo WPAN_CODEMIRROR_URL.'lib/codemirror.css'; ?>>
-<script src=<?php echo WPAN_CODEMIRROR_URL.'lib/codemirror.js'; ?>></script>
-<script src=<?php echo WPAN_CODEMIRROR_URL.'addon/edit/matchbrackets.js'; ?>></script>
-<script src=<?php echo WPAN_CODEMIRROR_URL.'mode/htmlmixed/htmlmixed.js'; ?>></script>
-<script src=<?php echo WPAN_CODEMIRROR_URL.'mode/xml/xml.js'; ?>></script>
-<script src=<?php echo WPAN_CODEMIRROR_URL.'mode/javascript/javascript.js'; ?>></script>
-<script src=<?php echo WPAN_CODEMIRROR_URL.'mode/css/css.js'; ?>></script>
-<script src=<?php echo WPAN_CODEMIRROR_URL.'mode/clike/clike.js'; ?>></script>
-<script src=<?php echo WPAN_CODEMIRROR_URL.'mode/php/php.js'; ?>></script>
-
-      <?php
-     
-      define( "WPAN_SYNTAX_HIGHLIGHTING_LOADED", true );
-      
-      wpan_debug( "Syntax highlighting library loaded." );
- 
-    }
-
-    return true;
-
-  }
-
-
-
   // ==================================================================================
   // =                             Input field templates                              =
   // ==================================================================================
@@ -758,6 +750,29 @@
 
 
   /**
+   * Display a drop-down menu (<select>); the choices are taken from the
+   * 'options' element of the field, as value => label pairs.
+   */
+  function wpan_display_select_field ( $args ) {
+
+    printf(
+        '<select name="%1$s[%2$s]" id="%2$s">',
+        esc_attr( $args['db_key'] ),
+        esc_attr( $args['name'] )
+    );
+    foreach ( $args['options'] as $value => $label ) {
+      printf(
+          '<option value="%1$s"%2$s>%3$s</option>',
+          esc_attr( $value ),
+          (string) $value === (string) $args['value'] ? ' selected="selected"' : '',
+          esc_html( $label )
+      );
+    }
+    echo '</select>';
+  }
+
+
+  /**
    * Display a checkbox input field (<input type="checkbox">).
    */
   function wpan_display_checkbox_field ( $args ) {
@@ -774,36 +789,10 @@
 
 
   /**
-   * Display a multi-line input field (<textarea>).
-   */
-  function wpan_display_textarea_field ( $args ) {
-
-    /* Create a textarea input */
-    printf(
-        '<textarea name="%1$s[%2$s]" id="%2$s" rows="%4$s" cols="%5$s" placeholder="%6$s">%3$s</textarea>',
-        esc_attr( $args['db_key'] ),
-        esc_attr( $args['name'] ),
-        esc_textarea( $args['value'] ),
-        esc_attr( $args['rows'] ),
-        esc_attr( $args['cols'] ),
-        esc_attr( $args['placeholder'] )
-    );
-  }
-
-
-
-  /**
    * Display a multi-line input field meant to insert PHP & HTML code.
-   *
-   * If available, we use the great CodeMirror library to enable syntax
-   * highlighting. Otherwise, we use the standard <textarea> input
-   * element.
-   *
-   * CodeMirror can be found at https://codemirror.net.
    */
   function wpan_display_code_field ( $args ) {
 
-    /* Show a simple textarea input */
     printf(
         '<textarea name="%1$s[%2$s]" id="%2$s" rows="%4$s" cols="%5$s" placeholder="%6$s">%3$s</textarea>',
         esc_attr( $args['db_key'] ),
@@ -814,22 +803,4 @@
         esc_attr( $args['attributes']['placeholder'] )
     );
 
-    if ( WPAN_SYNTAX_HIGHLIGHTING_LOADED ) {
-
-    ?>
-
-<script>
-var myCodeMirror = CodeMirror.fromTextArea(document.getElementById('custom_code'), {
-    mode:  "php",
-    smartIndent: true,
-    lineNumbers: true,
-});
-// myCodeMirror.setSize(500, 300);
-</script>
-
-    <?php
-
-    }
-
   }
-

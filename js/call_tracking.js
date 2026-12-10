@@ -1,5 +1,5 @@
 /**
- * Javascript for use with Universal Google Analytics (GA) that tracks
+ * Javascript for use with Google Analytics 4 (GA4) that tracks
  * clicks on phone numbers within a webpage.
  *
  * To be tracked, the phone numbers must be in the following markup:
@@ -30,19 +30,6 @@ jQuery(document).ready(function($) {
   that end with the filename of this file */
   var this_js_script = $('script[src*=call_tracking\\.js]');
 
-  /* Parse the Google Analytics tracker name */
-  var gaTrackerName = this_js_script.attr('gaTracker');
-  if (gaTrackerName === undefined) {
-    console.warn(" -> The 'gaTracker' argument was not found, using 'ga'");
-    gaTrackerName = 'ga'
-  }
-  
-  /* Check whether the tracker exists */
-  var gaTracker = window[gaTrackerName];
-  if (typeof gaTracker !== 'function') {
-    console.warn(" -> The function '" + gaTrackerName + "' does not exist in the global scope");
-  }
-  
   /* Debug flag, set to true to log useful messages */
   var debugMode = parseInt (this_js_script.attr('debug'));
   if (debugMode === undefined)
@@ -62,10 +49,6 @@ jQuery(document).ready(function($) {
   var regexExcludePattern = this_js_script.attr('regexExcludePattern');
   if (regexExcludePattern === undefined)
     regexExcludePattern = '';
-
-  /* Get some information about the current page */
-  var pageTitle = document.title;
-  var pagePath = window.location.pathname;
 
   /* Delimiters that can appear in phone numbers */
   var delimiters = [' ', '.', '-', ','];
@@ -96,11 +79,11 @@ jQuery(document).ready(function($) {
       return telRegex.test(jQuery(this).text());
     });
 
-    /* Replace the HTML in the selected elements using the telephone regex */
-    if (telContainers.length > 0) {
-      var newHTML = telContainers.html().replace(telRegex, "<a href='tel:$1$2$3'>$2 $3</a>");
-      telContainers.html(newHTML);
-    }
+    /* Replace the HTML in each of the selected elements using the telephone regex */
+    telContainers.each(function() {
+      var newHTML = jQuery(this).html().replace(telRegex, "<a href='tel:$1$2$3'>$2 $3</a>");
+      jQuery(this).html(newHTML);
+    });
 
   }
 
@@ -133,7 +116,7 @@ jQuery(document).ready(function($) {
       if (phoneNumber.search(includeRegex) < 0) {
         if (debugMode)
           console.log(' -> User provided inclusion pattern (' + regexIncludePattern + ') not matched, ignoring click');
-        return false;
+        return;
       }
     }
 
@@ -143,7 +126,7 @@ jQuery(document).ready(function($) {
       if (phoneNumber.search(excludeRegex) >= 0) {
         if (debugMode)
           console.log(' -> User provided exclusion pattern (' + regexExcludePattern + ') matched, ignoring click');
-        return false;
+        return;
       }
     }
 
@@ -162,7 +145,7 @@ jQuery(document).ready(function($) {
     /* Send the event, attaching phone number & page information. Do so only
     if the user hasn't already clicked on the phone number before. */
     if (numberOfClicks == 1) {
-      gaTracker('send', 'event', 'Contact', strippedPhoneNumber, pagePath);
+      window.wpanSendEvent('phone_click', {'link_url': strippedPhoneNumber});
       if (debugMode)
         console.log(' -> Sent click event for ' + phoneNumber + ' (-> ' + strippedPhoneNumber + ')');
     }

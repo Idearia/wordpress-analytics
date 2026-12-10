@@ -1,0 +1,89 @@
+{
+    "menus": {
+        "wordpress_analytics": {
+            "parent_slug": "",
+            "slug": "wordpress_analytics",
+            "display": "WordPress Analytics Settings",
+            "display_menu": "WordPress Analytics",
+            "capability": "administrator",
+            "display_submenu": "General",
+            "position": 99,
+            "sections": {
+                "general_settings": {
+                    "id": "general_settings",
+                    "display": "General settings",
+                    "fields": {
+                        "measurement_id": {
+                            "id": "measurement_id",
+                            "title": "Google Analytics 4 measurement ID",
+                            "desc": "To what Google Analytics 4 property should the data be sent to? The ID is in the form G-XXXXXXXXXX. You can find it in the GA admin, under Data streams, in the details of the web stream.\n",
+                            "default": "",
+                            "type": "text",
+                            "attributes": {
+                                "maxlength": 20
+                            }
+                        },
+                        "api_secret": {
+                            "id": "api_secret",
+                            "title": "Measurement Protocol API secret (optional)",
+                            "desc": "Needed only to track Gravity Forms submissions: leave it empty if the website does not use them. Create it in the GA admin, under Data streams, in the details of the web stream, section 'Measurement Protocol API secrets'.\n",
+                            "default": "",
+                            "type": "text",
+                            "attributes": {
+                                "size": 30,
+                                "maxlength": 100
+                            }
+                        },
+                        "load_mode": {
+                            "id": "load_mode",
+                            "title": "Who loads Google Analytics 4?",
+                            "desc": "Choose 'WordPress Analytics' if nothing else loads GA4 on this website: the plugin will print the Google tag and pageviews will be sent. Choose 'Google Tag Manager' if GA4 is already loaded by GTM or by another plugin: WordPress Analytics will not print the Google tag, so that pageviews are not counted twice. Choose 'Nobody' to use only the custom code and the phone number features.\n",
+                            "default": "gtag",
+                            "type": "select",
+                            "options": {
+                                "gtag": "WordPress Analytics (gtag.js)",
+                                "gtm": "Google Tag Manager or another plugin",
+                                "none": "Nobody (no Google tag)"
+                            }
+                        },
+                        "scroll_tracking": {
+                            "id": "scroll_tracking",
+                            "title": "Enable scroll tracking?",
+                            "desc": "Send events to Google Analytics based on the user scrolling activity on each page.\n",
+                            "default": "0",
+                            "type": "checkbox"
+                        },
+                        "call_tracking": {
+                            "id": "call_tracking",
+                            "title": "Enable call tracking?",
+                            "desc": "Send an event to Google Analytics every time a user clicks on a phone number.\n",
+                            "default": "0",
+                            "type": "checkbox"
+                        },
+                        "form_tracking": {
+                            "id": "form_tracking",
+                            "title": "Enable form tracking?",
+                            "desc": "Send the event 'generate_lead' to Google Analytics 4 every time a user submits a form. For now it works only for forms made with the Gravity Forms plugin. The event carries the ID and the title of the form and the page which contains it; for a payment form, also the transaction ID and the amount. The event is sent by the server with the measurement protocol, so ad blockers won't block it; it needs the Measurement Protocol API secret above.\n",
+                            "default": "0",
+                            "type": "checkbox"
+                        },
+                        "email_tracking": {
+                            "id": "email_tracking",
+                            "title": "Enable email tracking?",
+                            "desc": "Send an event to Google Analytics every time a user clicks on an email address.\n",
+                            "default": "0",
+                            "type": "checkbox"
+                        },
+                        "content_grouping": {
+                            "id": "content_grouping",
+                            "title": "Enable content grouping?",
+                            "desc": "Send the WordPress category of each post (or 'Prodotti' for WooCommerce products) to Google Analytics 4 as the <a href=\"https://support.google.com/analytics/answer/11523339\">content group</a> of the page. Works only when the Google tag is loaded by WordPress Analytics.\n",
+                            "default": "0",
+                            "type": "checkbox"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

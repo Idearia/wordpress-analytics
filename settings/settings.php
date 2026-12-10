@@ -125,35 +125,28 @@
 
           switch ($key) {
 
-            case 'tracking_uid':
-              $tracking_uid_regex = '/(UA|YT|MO)-\d+-\d+/i';
-              if ( ! preg_match( $tracking_uid_regex, $value ) ) {
-                $error_code = 'wrong-tracking-uid';
-                $error_message = 'The tracking ID should be of the form UA-XXXXXXXX-Y';
+            case 'measurement_id':
+              $value = strtoupper( trim( $value ) );
+              if ( ! wpan_is_measurement_id( $value ) ) {
+                $error_code = 'wrong-measurement-id';
+                $error_message = 'The measurement ID should be of the form G-XXXXXXXXXX';
                 $error_type = 'error';
               }
               break;
 
-            case 'group_index_wordpress':
-              if ( $value < 0 ) {
-                $error_code = 'negative-group-index-wordpress';
-                $error_message = 'WordPress group index must be positive';
+            case 'api_secret':
+              $value = trim( $value );
+              if ( ! preg_match( '/^[A-Za-z0-9_-]+$/', $value ) ) {
+                $error_code = 'wrong-api-secret';
+                $error_message = 'The API secret can contain only letters, digits, hyphens and underscores';
                 $error_type = 'error';
               }
               break;
 
-            case 'group_index_woocommerce':
-              if ( $value < 0 ) {
-                $error_code = 'negative-group-index-woocommerce';
-                $error_message = 'Woocommerce group index must be positive';
-                $error_type = 'error';
-              }
-              break;
-
-            case 'group_index_blog':
-              if ( $value < 0 ) {
-                $error_code = 'negative-group-index-blog';
-                $error_message = 'Blog group index must be positive';
+            case 'load_mode':
+              if ( ! in_array( $value, [ 'gtag', 'gtm', 'none' ], true ) ) {
+                $error_code = 'wrong-load-mode';
+                $error_message = 'Unknown choice for who loads Google Analytics 4';
                 $error_type = 'error';
               }
               break;
@@ -174,17 +167,11 @@
               }
               break;
 
-            case 'custom_dimension_scroll_tracking':
-              if ( ! ( is_numeric( $value ) && $value >= 0 ) ) {
-                $error_code = 'custom-dimension-not-an-integer';
-                $error_message = 'The custom dimension must be a positive integer';
-                $error_type = 'error';
-              }
-              break;
-
-            case 'phone_exclude_regex_pattern':
-            case 'phone_include_regex_pattern':
-              if ( $value && preg_match("/$value/", null) === false ) {
+            case 'phone_regex_exclude_pattern':
+            case 'phone_regex_include_pattern':
+              /* The delimiter is a character that cannot be typed in the field,
+              so that slashes in the pattern do not need to be escaped */
+              if ( $value && @preg_match( "\x01$value\x01", '' ) === false ) { // phpcs:ignore
                 /* If the regex is not legit, find out what the error message is */
                 $regex_error_msg = '';
                 foreach ( get_defined_constants(true)['pcre'] as $k => $v ) {
@@ -198,7 +185,7 @@
                 preg_match() has failed; see https://akrabat.com/preg_last_error-returns-no-
                 error-on-preg_match-failure/ for why this happens */
                 if ($regex_error_msg)
-                  $error_message . ': ' . $regex_error_msg;
+                  $error_message .= ': ' . $regex_error_msg;
                 $error_type = 'error';
               }
               elseif ( strlen ( $value ) > WPAN_MAX_REGEX_LENGTH ) {
@@ -208,17 +195,8 @@
               }
               break;
 
-            case 'cross_domain_support':
-              break;
-
             case 'custom_code':
               /* TODO: add syntax check */
-              break;
-
-            case 'create_tracker':
-              break;
-
-            case 'tracker_name':
               break;
 
           } // switch

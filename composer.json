@@ -14,13 +14,10 @@
     "repositories": [
         {
             "type": "composer",
-            "url": "https://composer.idearia.it"
+            "url": "https://composer.idearia.it",
+            "only": ["idearia/*"]
         }
     ],
-    "require": {
-        "symfony/yaml": ">0.0",
-        "ins0/google-measurement-php-client": ">0.0"
-    },
     "require-dev": {
         "dealerdirect/phpcodesniffer-composer-installer": ">=0.7",
         "idearia/wordpress-phpcs-xml": "^2.3"

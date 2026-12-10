@@ -1,0 +1,254 @@
+{
+    "menus": {
+        "wordpress_analytics": {
+            "parent_slug": "",
+            "slug": "wordpress_analytics",
+            "display": "WordPress Analytics Settings",
+            "display_menu": "WordPress Analytics",
+            "capability": "administrator",
+            "display_submenu": "General",
+            "position": 99,
+            "type": "tabbed",
+            "desc": "WordPress Analytics settings. For the most recent version of the plugin, please visit the plugin's <a href=\"https://github.com/coccoinomane/wordpress-analytics\">Github page</a>. For support, feel free to open an issue on Github.\n",
+            "sections": {
+                "general_settings": {
+                    "id": "general_settings",
+                    "display": "General settings",
+                    "display_section_title": true,
+                    "fields": {
+                        "measurement_id": {
+                            "id": "measurement_id",
+                            "title": "Google Analytics 4 measurement ID",
+                            "desc": "To what Google Analytics 4 property should the data be sent to? The ID is in the form G-XXXXXXXXXX. You can find it in the GA admin, under Data streams, in the details of the web stream.\n",
+                            "default": "",
+                            "type": "text",
+                            "attributes": {
+                                "maxlength": 20
+                            }
+                        },
+                        "api_secret": {
+                            "id": "api_secret",
+                            "title": "Measurement Protocol API secret (optional)",
+                            "desc": "Needed only to track Gravity Forms submissions: leave it empty if the website does not use them. Create it in the GA admin, under Data streams, in the details of the web stream, section 'Measurement Protocol API secrets'.\n",
+                            "default": "",
+                            "type": "text",
+                            "attributes": {
+                                "size": 30,
+                                "maxlength": 100
+                            }
+                        },
+                        "load_mode": {
+                            "id": "load_mode",
+                            "title": "Who loads Google Analytics 4?",
+                            "desc": "Choose 'WordPress Analytics' if nothing else loads GA4 on this website: the plugin will print the Google tag and pageviews will be sent. Choose 'Google Tag Manager' if GA4 is already loaded by GTM or by another plugin: WordPress Analytics will not print the Google tag, so that pageviews are not counted twice. Choose 'Nobody' to use only the custom code and the phone number features.\n",
+                            "default": "gtag",
+                            "type": "select",
+                            "options": {
+                                "gtag": "WordPress Analytics (gtag.js)",
+                                "gtm": "Google Tag Manager or another plugin",
+                                "none": "Nobody (no Google tag)"
+                            }
+                        },
+                        "scroll_tracking": {
+                            "id": "scroll_tracking",
+                            "title": "Enable scroll tracking?",
+                            "desc": "Send events to Google Analytics based on the user scrolling activity on each page.\n",
+                            "default": "",
+                            "type": "checkbox"
+                        },
+                        "call_tracking": {
+                            "id": "call_tracking",
+                            "title": "Enable call tracking?",
+                            "desc": "Send an event to Google Analytics every time a user clicks on a phone number.\n",
+                            "default": "",
+                            "type": "checkbox"
+                        },
+                        "form_tracking": {
+                            "id": "form_tracking",
+                            "title": "Enable form tracking?",
+                            "desc": "Send the event 'generate_lead' to Google Analytics 4 every time a user submits a form. For now it works only for forms made with the Gravity Forms plugin. The event carries the ID and the title of the form and the page which contains it; for a payment form, also the transaction ID and the amount. The event is sent by the server with the measurement protocol, so ad blockers won't block it; it needs the Measurement Protocol API secret above.\n",
+                            "default": "",
+                            "type": "checkbox"
+                        },
+                        "email_tracking": {
+                            "id": "email_tracking",
+                            "title": "Enable email tracking?",
+                            "desc": "Send an event to Google Analytics every time a user clicks on an email address.\n",
+                            "default": "",
+                            "type": "checkbox"
+                        },
+                        "content_grouping": {
+                            "id": "content_grouping",
+                            "title": "Enable content grouping?",
+                            "desc": "Send the WordPress category of each post (or 'Prodotti' for WooCommerce products) to Google Analytics 4 as the <a href=\"https://support.google.com/analytics/answer/11523339\">content group</a> of the page. Works only when the Google tag is loaded by WordPress Analytics.\n",
+                            "default": "",
+                            "type": "checkbox"
+                        }
+                    }
+                },
+                "scroll_tracking": {
+                    "id": "scroll_tracking",
+                    "display": "Scroll tracking",
+                    "display_section_title": true,
+                    "desc": "<p>Settings for the scroll tracking functionality.</p> <p>Parameters set here will be ignored if you have Javascript caching enabled.</p>\n",
+                    "fields": {
+                        "pixel_threshold": {
+                            "id": "pixel_threshold",
+                            "title": "Pixels threshold for engagement",
+                            "desc": "Pixels the user needs to scroll before we consider him/her engaged.\n",
+                            "default": 300,
+                            "type": "number",
+                            "attributes": {
+                                "min": 1,
+                                "max": 10000
+                            }
+                        },
+                        "time_threshold": {
+                            "id": "time_threshold",
+                            "title": "Seconds required to read content",
+                            "desc": "Time in seconds the user needs to spend on the content before we consider it read\n",
+                            "default": 60,
+                            "type": "number",
+                            "attributes": {
+                                "min": 1,
+                                "max": 10000
+                            }
+                        }
+                    }
+                },
+                "call_tracking": {
+                    "id": "call_tracking",
+                    "display": "Call tracking",
+                    "display_section_title": true,
+                    "desc": "<p>Settings for the call tracking functionality.</p> <p>Parameters set here will be ignored if you have Javascript caching enabled.</p>\n",
+                    "fields": {
+                        "phone_regex_include_pattern": {
+                            "id": "phone_regex_include_pattern",
+                            "title": "Phone pattern (include)",
+                            "desc": "Consider only phone numbers that match this pattern; leave blank to catch all clicks to 'tel:' links.\n",
+                            "default": "",
+                            "type": "text",
+                            "attributes": {
+                                "size": 30,
+                                "maxlength": 200
+                            }
+                        },
+                        "phone_regex_exclude_pattern": {
+                            "id": "phone_regex_exclude_pattern",
+                            "title": "Phone pattern (exclude)",
+                            "desc": "Do not consider phone numbers that match this regex pattern; leave blank to catch all clicks to 'tel:' links.\n",
+                            "default": "",
+                            "type": "text",
+                            "attributes": {
+                                "size": 30,
+                                "maxlength": 200
+                            }
+                        },
+                        "detect_phone_numbers": {
+                            "id": "detect_phone_numbers",
+                            "title": "Detect phone numbers automatically",
+                            "desc": "If set, automatically convert the pattern 'TEL: +39 06 123456' into a phone number link. Useful if you can't input HTML in pages, ex. in a Visual Composer module.\n",
+                            "default": "1",
+                            "type": "checkbox"
+                        }
+                    }
+                },
+                "form_tracking": {
+                    "id": "form_tracking",
+                    "display": "Form tracking",
+                    "display_section_title": true,
+                    "desc": "<p>Settings for the form tracking functionality.</p>\n",
+                    "fields": {
+                        "wait_for_form_payment": {
+                            "id": "wait_for_form_payment",
+                            "title": "Wait for payment confirmation",
+                            "desc": "When enabled, the form submission event will be sent to GA only after a successful payment. If you disable this option, the event will be sent immediately after form submission, without waiting for payment confirmation.\n",
+                            "default": "1",
+                            "type": "checkbox"
+                        }
+                    }
+                },
+                "hidden_settings": {
+                    "id": "hidden_settings",
+                    "display": "Hidden settings",
+                    "visible": false,
+                    "fields": {
+                        "enable_json_folder": {
+                            "id": "enable_json_folder",
+                            "title": "Look for JSON meta boxes",
+                            "desc": "Include the meta boxes found in the 'acf' subfolder of the plugin folder; these must be in the  <a href=\"http://www.advancedcustomfields.com/resources/local-json/\">ACF JSON Format</a>.\n",
+                            "default": "",
+                            "type": "checkbox"
+                        }
+                    }
+                }
+            }
+        },
+        "advanced_settings": {
+            "parent_slug": "wordpress_analytics",
+            "slug": "advanced_settings",
+            "display": "Advanced Settings",
+            "display_menu": "Advanced",
+            "capability": "administrator",
+            "sections": {
+                "advanced_settings": {
+                    "id": "advanced_settings",
+                    "display": "Advanced settings",
+                    "display_section_title": true,
+                    "fields": {
+                        "network_mode": {
+                            "id": "network_mode",
+                            "title": "Network Mode",
+                            "desc": "Manage plugin options only at the network level, preventing site admins to change them. IMPORTANT:: Until I find a way to use the Settings API to set options in the network admin (ex. using http://wordpress.stackexchange.com/a/72503/86662), the plugin options will be set and read from the main blog admin page rather than the network admin page.\n",
+                            "default": "",
+                            "type": "checkbox"
+                        },
+                        "send_page_view": {
+                            "id": "send_page_view",
+                            "title": "Send pageview to GA?",
+                            "desc": "Should the Google tag printed by WordPress Analytics send a pageview to Google Analytics 4 when the page loads? Turn it off if the pageview is sent by something else, ex. by your own code. It has no effect if Google Analytics 4 is not loaded by WordPress Analytics.\n",
+                            "default": "1",
+                            "type": "checkbox"
+                        },
+                        "debug": {
+                            "id": "debug",
+                            "title": "Debug mode",
+                            "desc": "Log the plugin's activity to file. Two files will be written: debug.log in the plugin's folder and debug.log in the wp-content folder. Furthermore, javascript-related activity will be shown in the browser's console.\n",
+                            "default": "",
+                            "type": "checkbox"
+                        },
+                        "debug_email": {
+                            "id": "debug_email",
+                            "title": "Debug email",
+                            "desc": "This email address will be notified whenever the plugin generates a serious error; leave empty to disable the feature. Please note that the email will be sent regardless of the value of the 'debug' flag.\n",
+                            "default": "",
+                            "type": "text",
+                            "attributes": {
+                                "maxlength": 200
+                            }
+                        }
+                    }
+                },
+                "custom_code": {
+                    "id": "custom_code",
+                    "display": "Custom code",
+                    "display_section_title": true,
+                    "fields": {
+                        "custom_code": {
+                            "id": "custom_code",
+                            "title": "Custom code",
+                            "desc": "Any code you write here will be included in the head of all pages of your website, whether Google Analytics is configured or not. Remember to include the PHP opening & closing tags.\n",
+                            "default": "",
+                            "type": "code",
+                            "attributes": {
+                                "rows": 15,
+                                "cols": 120,
+                                "placeholder": "Code written here will be injected in the head of the document. Remember the <?php tag to write PHP code."
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

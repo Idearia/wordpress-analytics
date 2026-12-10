@@ -51,81 +51,6 @@ function wpan_php_eval( $code ) {
 
 
 /**
- * Load the PHP client in order to send hits to Google Analytics
- * via the measurement protocol.
- *
- * In order to send hits to Google Analytics from the server, we employ Google's
- * measurement protocol (https://developers.google.com/analytics/devguides/
- * collection/protocol/v1/devguide). Rather than dealing with the raw library,
- * we use a lightweight PHP client from Racecore (https://github.com/ins0/google-
- * measurement-php-client) which we will refer to as ga-mp.
- */
-function wpan_load_measurement_protocol_client() {
-
-	if ( ! defined( 'WPAN_GAMP_LOADED' ) ) {
-
-		define( 'WPAN_GAMP_DIR', WPAN_PLUGIN_DIR . 'vendor/ins0/google-measurement-php-client/src/' );
-		define( 'WPAN_GAMP_URL', WPAN_PLUGIN_URL . 'vendor/ins0/google-measurement-php-client/src/' );
-		$autoload_file = WPAN_GAMP_DIR . 'Racecore/GATracking/Autoloader.php';
-
-		if ( file_exists( $autoload_file ) ) {
-
-			try {
-
-				require_once $autoload_file;
-				Racecore\GATracking\Autoloader::register( WPAN_GAMP_DIR );
-				define( 'WPAN_GAMP_LOADED', true );
-				wpan_debug( 'Measurement protocol client loaded.' );
-				return true;
-
-			} catch ( Exception $e ) {
-
-				wpan_debug( 'Could not load measurement protocol client; error message:' );
-				wpan_debug( $e->getMessage() );
-
-			}
-		} else {
-
-			wpan_debug( "Could not load measurement protocol client; file $autoload_file could not be found." );
-
-		}
-	}
-
-}
-
-
-/**
- * Check that Symfony's Yaml library is installed,
- * and define the constant WPAN_YAML_DIR.
- *
- * Yaml is used to read the plugin's options, and this function
- * is used to load Yaml. This means that here you cannot use
- * functions that call wpan_get_options(), lest you get a
- * recursive error.
- */
-function wpan_load_yaml_library() {
-
-	if ( ! defined( 'WPAN_YAML_LOADED' ) ) {
-
-		define( 'WPAN_YAML_DIR', WPAN_PLUGIN_DIR . 'vendor/symfony/yaml/' );
-		define( 'WPAN_YAML_URL', WPAN_PLUGIN_URL . 'vendor/symfony/yaml/' );
-
-		if ( file_exists( WPAN_YAML_DIR ) ) {
-
-			define( 'WPAN_YAML_LOADED', true );
-			return true;
-
-		} else {
-
-			wpan_debug_wp( __FILE__ . ':' . __LINE__ . ': Could not find Yaml library; folder ' . WPAN_YAML_DIR . ' could not be found.' );
-
-		}
-	}
-
-}
-
-
-/**
  * Debug function: write to WordPress level debug log (usually in
  * wp-content/debug.log) and to debug.log in the plugin's directory.
  *
@@ -152,7 +77,7 @@ function wpan_debug( $log, $force = false ) {
 	} else {
 		/* Use the plugin's debug flag to determine whether to write or not */
 		$options = wpan_get_options();
-		$write   = isset( $options['debug'] ) ? $options['debug'] : false;
+		$write   = wpan_option( $options, 'debug', false );
 	}
 
 	if ( $write && defined( 'WPAN_PLUGIN_DIR' ) ) {
@@ -202,7 +127,7 @@ function wpan_notify_email( $message ) {
 
 	// Get destination email address
 	$options     = wpan_get_options();
-	$debug_email = isset( $options['debug_email'] ) ? $options['debug_email'] : false;
+	$debug_email = wpan_option( $options, 'debug_email', false );
 
 	// Validate email address
 	if ( ! $debug_email || ! filter_var( $debug_email, FILTER_VALIDATE_EMAIL ) ) {
@@ -254,5 +179,151 @@ function wpan_is_network_mode() {
 	$advanced_options = get_blog_option( wpan_get_main_blog_id(), 'wpan:advanced_settings' );
 
 	return is_multisite() && isset( $advanced_options['network_mode'] ) && $advanced_options['network_mode'];
+
+}
+
+
+/**
+ * Return true if the given string looks like a Google Analytics 4
+ * measurement ID (G-XXXXXXXXXX).
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function wpan_is_measurement_id( $value ) {
+
+	return is_string( $value ) && 1 === preg_match( '/^G-[A-Z0-9]+$/', $value );
+
+}
+
+
+/**
+ * Return the Google Analytics 4 measurement ID set in the plugin options,
+ * or an empty string if it is missing or not valid.
+ *
+ * @param array|null $options Plugin options; leave empty to read them from the database.
+ * @return string
+ */
+function wpan_get_measurement_id( $options = null ) {
+
+	if ( null === $options ) {
+		$options = wpan_get_options();
+	}
+
+	$measurement_id = strtoupper( trim( (string) wpan_option( $options, 'measurement_id' ) ) );
+
+	return wpan_is_measurement_id( $measurement_id ) ? $measurement_id : '';
+
+}
+
+
+/**
+ * Tell who is in charge of loading Google Analytics 4 on the website:
+ *
+ * - 'gtag': WordPress Analytics prints the Google tag (gtag.js);
+ * - 'gtm':  Google Tag Manager or another plugin loads GA4, so WordPress
+ *           Analytics must not print the Google tag (pageviews would be
+ *           counted twice);
+ * - 'none': nobody; only the features not related to GA are active.
+ *
+ * @param array|null $options Plugin options; leave empty to read them from the database.
+ * @return string
+ */
+function wpan_get_load_mode( $options = null ) {
+
+	if ( null === $options ) {
+		$options = wpan_get_options();
+	}
+
+	$load_mode = wpan_option( $options, 'load_mode' );
+
+	return in_array( $load_mode, [ 'gtag', 'gtm', 'none' ], true ) ? $load_mode : 'gtag';
+
+}
+
+
+/**
+ * Return the value of an option, or the default if the option is not set.
+ *
+ * @param array  $options Options, as returned by wpan_get_options().
+ * @param string $key     Name of the option.
+ * @param mixed  $default Value returned if the option is not set.
+ * @return mixed
+ */
+function wpan_option( $options, $key, $default = '' ) {
+	return isset( $options[ $key ] ) ? $options[ $key ] : $default;
+}
+
+/**
+ * Name of the Universal Analytics tracker (ex. 'ga') if the custom code still
+ * calls it, otherwise an empty string. Those calls do nothing anymore.
+ */
+function wpan_custom_code_legacy_tracker( $options ) {
+	$tracker = wpan_option( $options, 'tracker_name' ) ? $options['tracker_name'] : 'ga';
+
+	if ( preg_match( '/^[A-Za-z_$][A-Za-z0-9_$]*$/', $tracker ) && preg_match( '/(?<![A-Za-z0-9_$])' . preg_quote( $tracker, '/' ) . '\s*\(/', (string) wpan_option( $options, 'custom_code' ) ) ) {
+		return $tracker;
+	}
+
+	return '';
+}
+
+/**
+ * Whether the current user should see the notices of the plugin: only
+ * administrators and, in network mode, only on the main blog, because the
+ * settings cannot be changed from the other blogs.
+ *
+ * @return bool
+ */
+function wpan_can_show_admin_notices() {
+	return current_user_can( 'manage_options' )
+		&& ! ( is_multisite() && wpan_is_network_mode() && ! wpan_is_main_blog() );
+}
+
+/**
+ * Warn the administrators when Google Analytics 4 is not configured yet, or
+ * when it risks being loaded twice.
+ *
+ * Should be called as a callback for the admin_notices action.
+ */
+function wpan_ga4_admin_notices() {
+
+	if ( ! wpan_can_show_admin_notices() ) {
+		return;
+	}
+
+	$options        = wpan_get_options();
+	$load_mode      = wpan_get_load_mode( $options );
+	$measurement_id = wpan_get_measurement_id( $options );
+	$settings_url   = admin_url( 'admin.php?page=wordpress_analytics' );
+
+	if ( 'none' !== $load_mode && ! $measurement_id ) {
+		printf(
+			'<div class="notice notice-warning"><p><strong>WordPress Analytics:</strong> the Google Analytics 4 measurement ID is missing, so no data is sent to Google Analytics. '
+			. 'Custom code and phone number links keep working. <a href="%s">Enter the measurement ID (G-XXXXXXXXXX)</a>, '
+			. 'or choose "Nobody" as who loads Google Analytics 4 to dismiss this notice.</p></div>',
+			esc_url( $settings_url )
+		);
+	}
+
+	// Google Tag Manager for WordPress (GTM4WP) usually loads GA4 by itself
+	$legacy_tracker = wpan_custom_code_legacy_tracker( $options );
+	if ( $legacy_tracker ) {
+		printf(
+			'<div class="notice notice-warning"><p><strong>WordPress Analytics:</strong> the custom code still calls the Universal Analytics tracker (<code>%s(...)</code>). '
+			. 'Those calls do nothing anymore: <a href="%s">rewrite them for Google Analytics 4</a> (ex. with <code>gtag(...)</code>) or remove them.</p></div>',
+			esc_html( $legacy_tracker ),
+			esc_url( admin_url( 'admin.php?page=advanced_settings' ) )
+		);
+	}
+
+	if ( 'gtag' === $load_mode && $measurement_id && defined( 'GTM4WP_VERSION' ) ) {
+		printf(
+			'<div class="notice notice-warning"><p><strong>WordPress Analytics:</strong> Google Tag Manager for WordPress is active on this website. '
+			. 'If your GTM container already loads Google Analytics 4, pageviews are being counted twice: '
+			. '<a href="%s">set "Who loads Google Analytics 4?" to "Google Tag Manager or another plugin"</a>.</p></div>',
+			esc_url( $settings_url )
+		);
+	}
 
 }
